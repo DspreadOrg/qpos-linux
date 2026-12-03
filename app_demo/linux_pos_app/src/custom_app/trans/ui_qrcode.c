@@ -7,6 +7,8 @@
 |   Parameters:
 |   Returns:
 +---------------------------------------------------------------------------*/
+
+lv_obj_t *qr_container = NULL;
 static void Qrcode_cb(lv_event_t * event)
 {
     lv_event_code_t code = lv_event_get_code(event);
@@ -29,9 +31,17 @@ static void Qrcode_cb(lv_event_t * event)
     {	        
         case LV_KEY_DOWN:
         case LV_KEY_ESC:
+            if(qr_container) {
+                lv_obj_del(qr_container);
+                qr_container = NULL;
+            }
             DispMenuOptions();
             break;		   
         case LV_KEY_ENTER:
+            if(qr_container) {
+                lv_obj_del(qr_container);
+                qr_container = NULL;
+            }
             Qr_Payment();
             break;
         default:				
@@ -40,7 +50,7 @@ static void Qrcode_cb(lv_event_t * event)
 }
 void ui_create_qrcode() {
     char szDisplayAmount[16] = {0};
-    char szDisplayQrUrl[256] = {0};
+    char szDisplayQrUrl[1024] = {0};
     char *paymentAppList[4] = {"Google.png","Apple.png","MasterCard.png","Visa.png"};
 
     lv_timer_enable(false);
@@ -48,19 +58,22 @@ void ui_create_qrcode() {
     lv_group_remove_all_objs(s_group_keypad_indev);
     lv_obj_clear_flag(Main_Panel, LV_OBJ_FLAG_SCROLLABLE); // Disable scrolling
 
-    sprintf(szDisplayQrUrl,"this is a demo from Dspread, and the terminal will display \"Transaction Success\" after press enter.\n amount: $100.00");
-    lv_obj_t * ui_qrcode_pad = lv_qrcode_create(Main_Panel, 150, lv_color_hex(0x000000), lv_color_hex(0xFFFFFF));
+    qr_container = lv_obj_create(lv_scr_act());
+    lv_obj_set_size(qr_container,320,240);
+    lv_obj_set_scrollbar_mode(qr_container, LV_SCROLLBAR_MODE_OFF);
+
+     sprintf(szDisplayQrUrl,"this is a demo from Dspread, and the terminal will display \"Transaction Success\" after press enter.\n amount: $100.00");
+    lv_obj_t * ui_qrcode_pad = lv_qrcode_create(qr_container, 150, lv_color_hex(0x000000), lv_color_hex(0xFFFFFF));
     lv_obj_set_style_border_width(ui_qrcode_pad, 0, 0);
     lv_qrcode_update(ui_qrcode_pad, szDisplayQrUrl, strlen(szDisplayQrUrl));
     lv_obj_align(ui_qrcode_pad, LV_ALIGN_TOP_MID, 0, 0);
 
 
-    lv_obj_t * tip_lable = lv_label_create(Main_Panel);
-    lv_label_set_text(tip_lable, "Open payment App");
-    lv_obj_align(tip_lable, LV_ALIGN_TOP_MID, 0, 580);
+    lv_obj_t * tip_lable = lv_text_create(qr_container, "Please scan the QR code", &title_style, LV_ALIGN_BOTTOM_MID, 0, -28);
 
-    lv_obj_t *payment_pad = lv_obj_create(Main_Panel);
-    lv_obj_set_size(payment_pad, 320, 24);
+
+    lv_obj_t *payment_pad = lv_obj_create(qr_container);
+    lv_obj_set_size(payment_pad, 310, 24);
     lv_obj_align(payment_pad, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_border_width(payment_pad, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(payment_pad, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -73,7 +86,7 @@ void ui_create_qrcode() {
         ui_lv_img_set_src(payment_img, paymentAppList[i]);
     }
 
-    lv_obj_add_event_cb(payment_pad, Qrcode_cb, LV_EVENT_KEY,     NULL);
-    lv_group_add_obj(s_group_keypad_indev, payment_pad);
+    lv_obj_add_event_cb(tip_lable, Qrcode_cb, LV_EVENT_KEY,     NULL);
+    lv_group_add_obj(s_group_keypad_indev, tip_lable);
     lv_timer_enable(true);
 }
