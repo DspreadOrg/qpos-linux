@@ -664,10 +664,7 @@ PR_INT32 EmvL2_Proc(EmvTransParams_t emvTransParams){
 	emvTransData.Icc_Type = emvTransParams.icc_type;
     nEmvRet = Emv_Process(emvTransParams);
 	OsLog(LOG_DEBUG,"Emv_Process return %d",nEmvRet);
-    if(nEmvRet == APP_RC_COMPLETED){
-        return PR_NORMAL;
-    }
-    return PR_FAILD;
+    return nEmvRet;
 }
 
 /*

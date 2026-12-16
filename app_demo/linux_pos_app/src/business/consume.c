@@ -431,53 +431,30 @@ PR_INT32 Emv_Auth(PR_INT8* pszAmount,PR_INT32 nRetSwipeType){
     }
     OsLog(LOG_DEBUG,"====EmvL2_Proc====");
     nEmvRet = EmvL2_Proc(emvTransParams);
-    if(nEmvRet != PR_NORMAL){
-        TransView_vShowLine(3,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Failed");
-    }else{
-
-        if(emvTransParams.icc_type == CONTACTLESS_ICC)
+    if(nEmvRet == APP_RC_COMPLETED)
+    {
+        if(emvTransParams.icc_type == CONTACTLESS_ICC) // nfc online process
         {
             EmvOnlineData_t emvOnlineData;
             memset(&emvOnlineData,0,sizeof(EmvOnlineData_t));
             nEmvRet = onlineProcess(&emvOnlineData);
             if(nEmvRet == PR_NORMAL)
             {
-                if(memcmp(emvOnlineData.iccResponse,"00",2) ==0 && Emv_CheckContactlessDoubleTap(&emvOnlineData))
+                if(Emv_CheckContactlessDoubleTap(&emvOnlineData) == 1)
                 {
                     nEmvRet = Emv_SetContactlessOnlineResult(KERNEL_POLL_CTL_MODE,&emvOnlineData);
-                    if(nEmvRet == PR_NORMAL)
-                    {
-                        TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Sucess");
-                    }
-                    else
-                    {
-                        TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Failed");
-                    }
+                    OsLog(LOG_DEBUG,"====Emv_SetContactlessOnlineResult====%d",nEmvRet);
+                    if(nEmvRet != APP_RC_COMPLETED)
+                        nEmvRet = APP_RC_TRANS_REVERSEL; //reverse the transaction
                 }
-               else
-               {
-                    TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Sucess");
-               }
+                else
+                    nEmvRet = APP_RC_COMPLETED; //no double tap, transaction completed
             }
             else
-            {
-                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Sucess");
-            }
+                nEmvRet = APP_RC_NFC_DENIAL;
         }
-        else
-        {
-            TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Sucess");
-        }
-
-#if POS_PAPER_TRADING
-    if(nEmvRet == PR_NORMAL)    
-        PrintOrder(2);
-#else   
-    if(nEmvRet == PR_NORMAL)       
-        PrintOrder(1);
-#endif 
     }
-    KB_nWaitKeyMS(3*1000);
+
     return nEmvRet;
 }
 
@@ -505,7 +482,70 @@ PR_INT32 CousumeTransProc(){
         if(nRetSwipeType == INPUT_INSERTIC){
             TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Do Not Pull Out The Card");
         }
-        Emv_Auth(Amount,nRetSwipeType);
+        PR_INT32 nEmvRet;
+        nEmvRet = Emv_Auth(Amount,nRetSwipeType);
+
+        switch(nEmvRet)
+        {
+            case APP_RC_NFC_OFFLINE_APPROVE:
+                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"NFC Offline Approve");
+                break;
+            case APP_RC_COMPLETED:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Sucess");
+                break;
+
+            case APP_RC_TERMINAL:
+            case APP_RC_NFC_TERMINAL:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Terminated");
+                break;
+
+            case APP_RC_CANCEL:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"User Cancelled");
+                break;
+
+            case APP_RC_EMV_APP_BLOCK:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Card Blocked");
+                break;
+
+            case APP_RC_EMV_DENAIL:
+            case APP_RC_EMV_GAC2_DENAIL:
+            case APP_RC_NFC_DENIAL:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Fail");
+                break;
+
+            case APP_RC_FALL_BACK:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Please swipe the card");
+                break;
+
+            case APP_RC_CARD_NOT_SUPPORT:
+                 TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Card Not Support");
+                break;
+
+            case APP_RC_EMV_TRANS_TRY_ANOTHER_INTERFACE:
+                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Please insert the card");
+                break;
+            case APP_RC_NFC_TRY_AGAIN:
+                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Please try again");
+                break;
+            case APP_RC_TRANS_REVERSEL:
+                //start reversel process
+                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"The trade needs to reverse");
+                break;
+            default:
+                TransView_vShowLine(2,EM_DTYPE_NORMAL,EM_ALIGN_CENTER,(char*)"Sale Fail");
+                break;
+        }
+
+    #if POS_PAPER_TRADING
+        if(nEmvRet == APP_RC_COMPLETED)    
+            PrintOrder(2);
+    #else   
+        if(nEmvRet == APP_RC_COMPLETED || nEmvRet == APP_RC_NFC_OFFLINE_APPROVE) 
+        {
+            PrintOrder(1);
+            KB_nWaitKeyMS(3*1000);
+        }      
+    #endif 
     }
     CardDev_Disable(0);
     return PR_NORMAL;
