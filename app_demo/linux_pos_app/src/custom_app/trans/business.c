@@ -29,6 +29,8 @@ static const char *EMV_RETURN_CODE[] =
 	"APP_RC_NFC_TRY_AGAIN",
 	"APP_RC_TRANS_REVERSEL",
     "APP_RC_TIMEOUT",
+    "APP_RC_NFC_DENIAL",
+    "APP_RC_NFC_OFFLINE_APPROVE",
 	"APP_RC_NUMS",
 };
 #endif
@@ -243,7 +245,16 @@ PR_INT32 Emv_Auth(PR_INT8* pszAmount,PR_INT32 nRetSwipeType){
     nEmvRet = EmvL2_Proc(emvTransParams);
     return nEmvRet;
 }
-
+int checkIccStatus(){
+    OsIccOpen(0);
+    int iccStatus = OsIccDetect(0);
+    OsIccClose(0);
+    if(iccStatus == RET_OK){
+        return 1;
+    }else{
+        return 0;
+    }
+}
 void sale_init(){
     clear_transaction_data();
     memset(&onlineStatus, 0x00, sizeof(onlineStatus));
@@ -312,6 +323,9 @@ void read_cards_process(u32 cardsSupported){
         g_transactionData.nStatus = nEmvRet;
         switch(nEmvRet)
         {
+            case APP_RC_NFC_OFFLINE_APPROVE:
+                GuiEventRegister(LCD_DISP_TRADE_SUCCESS);
+                break;
             case APP_RC_COMPLETED:
                 GuiEventRegister(LCD_DISP_TRADE_SUCCESS);
                 break;
@@ -330,6 +344,8 @@ void read_cards_process(u32 cardsSupported){
                 break;
 
             case APP_RC_EMV_DENAIL:
+            case APP_RC_EMV_GAC2_DENAIL:
+            case APP_RC_NFC_DENIAL:
                 GuiEventRegister(LCD_DISP_DECLINED_DISP);
                 break;
 

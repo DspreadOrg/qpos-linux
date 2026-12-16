@@ -217,7 +217,8 @@ typedef struct _EmvTransParams_t
 {
 	IccType icc_type;					/*card type*/
 	EMVTransType trans_type;			/*EMV trans type*/
-	unsigned char trans_amount[12+1];	/*trans amt*/
+	unsigned char trans_amount[12+1];	/*trans amt 9F02*/ 
+	unsigned char other_amount[12+1];  /*other amt 9F03*/
 	unsigned char trans_time[7+1];		/*trans time*/
 	EmvTransFlow trans_flow;			/*trnas flow*/
 	unsigned char ec_support;			/*Unused*/
@@ -252,6 +253,8 @@ typedef enum
 	APP_RC_NFC_TRY_AGAIN,       //NFC card tap, please try again
 	APP_RC_TRANS_REVERSEL,      //The server approved, but the second GAC of the card failed and a reorganization needs to be initiated
 	APP_RC_TIMEOUT,				//pin input timeout
+	APP_RC_NFC_DENIAL,			//NFC transaction denail
+	APP_RC_NFC_OFFLINE_APPROVE, //NFC transaction offline approval
 	APP_RC_NUMS,
 }EMV_L2_Return;
 
